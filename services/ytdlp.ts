@@ -1,4 +1,5 @@
 import ytdlp, { exec as ytdlpExec } from "yt-dlp-exec";
+import ffmpegStatic from "ffmpeg-static";
 import type { VideoFormat, VideoInfo, PlaylistEntry, SubtitleTrack } from "@/api/types";
 import { logger } from "@/utils/logger";
 
@@ -20,6 +21,10 @@ function getBinaryOptions(): Record<string, unknown> {
   };
   if (process.env.YTDLP_PATH) {
     opts.binaryPath = process.env.YTDLP_PATH;
+  }
+  const ffmpegPath = process.env.FFMPEG_PATH || ffmpegStatic;
+  if (ffmpegPath) {
+    opts.ffmpegLocation = ffmpegPath;
   }
   return opts;
 }
@@ -182,12 +187,12 @@ export async function downloadMedia(options: DownloadOptions): Promise<string> {
     args.format = "bestaudio/best";
     args.extractAudio = true;
     args.audioFormat = "best";
-  } else if (formatId) {
-    args.format = formatId;
-    args.mergeOutputFormat = "mp4";
   } else {
-    args.format = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best";
+    args.format =
+      formatId ||
+      "bestvideo*+bestaudio/bestvideo+bestaudio/best";
     args.mergeOutputFormat = "mp4";
+    args.remuxVideo = "mp4";
   }
 
   if (subtitleLang) {

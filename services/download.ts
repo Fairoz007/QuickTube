@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 import fs from "fs/promises";
 import type { DownloadJob, DownloadRequest, JobStatus } from "@/api/types";
 import { downloadMedia } from "@/services/ytdlp";
-import { convertToMp3, findDownloadedFile } from "@/services/ffmpeg";
+import { convertToMp3, remuxToMp4, resolveDownloadedFile } from "@/services/ffmpeg";
 import { sanitizeFilename } from "@/utils/sanitize";
 import { logger } from "@/utils/logger";
 import { removeFile } from "@/utils/cleanup";
@@ -101,7 +101,9 @@ async function processDownload(
       },
     });
 
-    let filePath = await findDownloadedFile(jobDir, safeTitle);
+    let filePath = await resolveDownloadedFile(jobDir, safeTitle, {
+      video: !audioOnly && mediaType === "video",
+    });
     if (!filePath) {
       const files = await fs.readdir(jobDir);
       const mediaFile = files.find(
@@ -115,6 +117,14 @@ async function processDownload(
             f.endsWith(".srt"))
       );
       if (mediaFile) filePath = path.join(jobDir, mediaFile);
+    }
+
+    if (!audioOnly && mediaType === "video" && filePath && !filePath.endsWith(".mp4")) {
+      const mp4Path = path.join(jobDir, `${safeTitle}.mp4`);
+      updateJob(id, { status: "processing", message: "Converting to MP4...", progress: 80 });
+      await remuxToMp4(filePath, mp4Path);
+      if (filePath !== mp4Path) await removeFile(filePath);
+      filePath = mp4Path;
     }
 
     if (!filePath) {

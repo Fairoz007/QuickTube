@@ -37,9 +37,17 @@ export function FormatSelector() {
       <CardContent className="space-y-4 pt-0">
         <Tabs
           value={mediaType}
-          onValueChange={(v) =>
-            setMediaType(v as "video" | "audio" | "subtitle")
-          }
+          onValueChange={(v) => {
+            const type = v as "video" | "audio" | "subtitle";
+            setMediaType(type);
+            const next =
+              type === "video"
+                ? videoPresets[0]
+                : type === "audio"
+                  ? audioPresets[0]
+                  : null;
+            if (next) setSelectedPresetId(next.id);
+          }}
         >
           <TabsList className="w-full">
             <TabsTrigger value="video" className="flex-1">
